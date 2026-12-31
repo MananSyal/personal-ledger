@@ -88,6 +88,11 @@ try {
   await page.goto(`${BASE}/transactions`);
   await page.getByRole("button", { name: "View details for Dinner" }).click(); await btn("Edit").click();
   await dialog().getByLabel("Amount").fill("2000"); await btn("Save changes").click(); await toast("Transaction updated"); await page.getByText("−₹2,000.00").waitFor(); ok("edit transaction");
+  if (process.env.STALL) {
+    // Simulated stalled connection: the form must recover by itself.
+    await page.route("**/api/transactions/*", () => {}); await page.getByRole("button", { name: "View details for Dinner" }).click(); await btn("Edit").click(); await btn("Save changes").click();
+    await page.getByText("This is taking too long.").waitFor({ timeout: 25000 }); assert.equal(await btn("Save changes").isEnabled(), true); await page.unroute("**/api/transactions/*"); await page.keyboard.press("Escape"); ok("stalled request ends with a message and the form stays usable");
+  }
   await page.getByRole("button", { name: "View details for ATM" }).click(); await btn("Delete").click(); await page.waitForTimeout(150);
   await page.keyboard.press("Escape"); await page.waitForTimeout(100); assert.equal(await page.getByRole("dialog").count(), 1); ok("Escape closes only the top dialog");
   await btn("Delete").click(); await page.getByRole("dialog").last().getByRole("button", { name: "Delete", exact: true }).click(); await toast("Deleted"); await page.getByText("ATM").first().waitFor({ state: "detached" }).catch(() => {});
