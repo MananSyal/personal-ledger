@@ -58,6 +58,16 @@ try {
   await dialog().getByLabel("Account name").fill("Bank"); await dialog().getByLabel(/Opening balance/).fill("10,000.00"); await btn("Save").click(); await toast("Account created.");
   ok("create account");
 
+  // Fast input right after a dialog opens must land in the right fields, even on a slow device.
+  const cdp = await ctx.newCDPSession(page); await cdp.send("Emulation.setCPUThrottlingRate", { rate: 6 });
+  for (let i = 0; i < 5; i++) {
+    await btn("New account").click();
+    await dialog().getByLabel("Account name").fill("Fast"); await dialog().getByLabel(/Opening balance/).fill("42.00");
+    assert.deepEqual([await dialog().getByLabel("Account name").inputValue(), await dialog().getByLabel(/Opening balance/).inputValue()], ["Fast", "42.00"]);
+    await btn("Cancel").click(); await dialog().waitFor({ state: "detached" });
+  }
+  await cdp.send("Emulation.setCPUThrottlingRate", { rate: 1 }); ok("dialogs never steal focus while typing");
+
   await page.goto(`${BASE}/dashboard`);
   await btn("Add transaction").first().click();
   await page.waitForTimeout(150); assert.equal(await dialog().getByLabel("Amount").evaluate((e) => e === document.activeElement), true);

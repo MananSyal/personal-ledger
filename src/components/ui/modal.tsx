@@ -28,10 +28,12 @@ export function Overlay({ open, onClose, title, description, variant = "dialog",
     prevFocus.current = document.activeElement;
     const prevOverflow = document.body.style.overflow;
     document.body.style.overflow = "hidden";
-    const t = setTimeout(() => {
+    // Focus immediately: a delayed focus could pull the user out of a field they had already
+    // moved to, sending their typing into the wrong input.
+    if (!panel.current?.contains(document.activeElement)) {
       const first = panel.current?.querySelector<HTMLElement>("[data-autofocus]") ?? panel.current?.querySelector<HTMLElement>("input,select,textarea") ?? panel.current;
-      first?.focus();
-    }, 30);
+      first?.focus({ preventScroll: true });
+    }
     const onKey = (e: KeyboardEvent) => {
       if (stack[stack.length - 1] !== id) return;
       if (e.key === "Escape") { e.stopImmediatePropagation(); close.current(); return; }
@@ -45,7 +47,6 @@ export function Overlay({ open, onClose, title, description, variant = "dialog",
     };
     document.addEventListener("keydown", onKey);
     return () => {
-      clearTimeout(t);
       stack.splice(stack.indexOf(id), 1);
       document.removeEventListener("keydown", onKey);
       document.body.style.overflow = prevOverflow;
